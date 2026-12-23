@@ -1,0 +1,31 @@
+{
+  "schemaVersion": 1,
+  "platform": "windows-x64",
+  "game": {
+    "steamAppId": "1672810",
+    "steamBuildId": "22054367",
+    "displayBuild": "r21756"
+  },
+  "files": [
+    {
+      "path": "mio.exe",
+      "sha256": "D59F30BA32B4859E1118E063CFB160620ABEF8CA6DE8CE5748DA6EFA1D4212DC"
+    },
+    {
+      "path": "mio-mod-loader/MioBinds.dll",
+      "sha256": "4853251B35E2C5640432FC7720EEA0AFB929D743F757705EA8969B80C1573A14"
+    },
+    {
+      "path": "mio-mod-loader/MioModLoader.dll",
+      "sha256": "3EFF6E87AFAB2BC6207669238BE10FB07AABC2CA6B88F153BCA36C821E631949"
+    },
+    {
+      "path": "mio-mod-loader/PolyHook2.NET.dll",
+      "sha256": "712D30D27B5F4BF31A3CCC6E51815C09D140BAB0A4945FF772414FF3F854F2C3"
+    },
+    {
+      "path": "mods/MioModdingApi/MioModdingApi.dll",
+      "sha256": "1218FC66C973D5862DF708EEF817DC02EAFFD02CB793BBA9607533319BD8C0B4"
+    }
+  ]
+}

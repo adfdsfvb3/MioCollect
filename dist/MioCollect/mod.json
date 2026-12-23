@@ -1,0 +1,6 @@
+{
+  "id": "local.mio.collect",
+  "name": "全收集地图",
+  "main": "MioCollect.dll",
+  "dependencies": ["io.github.mio-modding.mio-modding-api"]
+}
