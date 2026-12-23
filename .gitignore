@@ -29,3 +29,9 @@
 *.log
 *.gin
 *.exe
+!/regions.py
+!/regions.tsv
+!/tests/
+/tests/*
+!/tests/Checks.cs
+!/tests/run.ps1

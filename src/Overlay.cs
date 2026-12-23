@@ -58,10 +58,10 @@ public sealed unsafe partial class CollectionMap
         imm->world_lines.push(new Imm_line {start=s,end=e,width_pixel=thickness,
             color=new(){x=c.X,y=c.Y,z=c.Z,w=alpha}});
     }
-    void Pin(Imm* imm,Vector2 p,Item i,bool focus,Matrix4x4 inv) {
-        var color=focus?Gold:Color(i);
+    void Pin(Imm* imm,Vector2 p,Item i,bool focus,int number,Matrix4x4 inv) {
+        var color=focus?Gold:Vector3.Lerp(Color(i),White,.12f);
         float scale=Math.Clamp(raster.Height/1080,.8f,2.5f);
-        float radius=(focus?12:7)*scale;
+        float radius=(focus?20:12)*scale;
         Vector2 a=new(radius,0),b=new(0,radius);
         for(int j=0;j<2;j++) {
             float w=(j==0?5:2.6f)*scale;
@@ -69,56 +69,115 @@ public sealed unsafe partial class CollectionMap
             Line(imm,p-a,p-b,c,w,inv);Line(imm,p-b,p+a,c,w,inv);
             Line(imm,p+a,p+b,c,w,inv);Line(imm,p+b,p-a,c,w,inv);
         }
-        if(!i.Hint.Contains("附近"))Line(imm,p-a*.24f,p+a*.24f,color,3*scale,inv);
+        if(number>0){
+            var pos=MapCoordinates.ImmAnchor(p,raster);
+            Label(imm,pos.X,pos.Y,number.ToString(),17,Gold,true);
+            return;
+        }
+        Line(imm,p-a*.27f,p+a*.27f,color,4*scale,inv);
+        if(focus)Line(imm,p-b*.27f,p+b*.27f,color,3*scale,inv);
+    }
+    static string Shortcut(KeybindOption opt,bool controller) {
+        string key=opt.Key switch {
+            Key.Key_pg_up=>"PgUp",Key.Key_pg_down=>"PgDn",Key.Key_dummy=>"",
+            _=>opt.Key.ToString().Replace("Key_","")};
+        string pad=opt.Button switch {
+            Gamepad_button.Btn_leftstick=>"L3  按下左摇杆",Gamepad_button.Btn_rightstick=>"R3  按下右摇杆",
+            Gamepad_button.Btn_dpup=>"十字上",Gamepad_button.Btn_dpdown=>"十字下",
+            Gamepad_button.Btn_dpleft=>"十字左",Gamepad_button.Btn_dpright=>"十字右",
+            Gamepad_button.Btn_none=>"",_=>opt.Button.ToString().Replace("Btn_","").ToUpperInvariant()};
+        if(key=="" && opt.MouseButton!=Mouse_button.Mouse_none)key=opt.MouseButton.ToString();
+        if(key=="" && pad=="")return "未绑定";
+        return (controller && pad!="") || key==""?pad:key;
+    }
+    void Controls(Imm* imm,Matrix4x4 inv){
+        bool pad=Globals.input.game.pad.connected;
+        void Key(float x,string button,string action) {
+            Label(imm,x,105,$"  {button}  ",22,Gold,true);
+            Label(imm,x,68,$"  {action}  ",20,White,true);
+        }
+        void Pair(float x,KeybindOption a,KeybindOption b,bool vertical,string action){
+            bool standard=pad && (vertical?
+                a.Button==Gamepad_button.Btn_dpup && b.Button==Gamepad_button.Btn_dpdown:
+                a.Button==Gamepad_button.Btn_dpleft && b.Button==Gamepad_button.Btn_dpright);
+            if(!standard){
+                Key(x,Shortcut(a,pad)+" / "+Shortcut(b,pad),action);
+                return;
+            }
+            // The game's Chinese font has no direction arrows. Draw the D-pad in pixels.
+            var p=raster.NdcToPixel(new((x-88)/960-1,105f/540-1));
+            float scale=raster.Height/1080;
+            Vector2 h=new(15*scale,0),v=new(0,15*scale);
+            var axis=vertical?v:h;
+            var off=vertical?h:v;
+            Line(imm,p-h,p+h,new(.02f,.04f,.06f),15*scale,inv);
+            Line(imm,p-v,p+v,new(.02f,.04f,.06f),15*scale,inv);
+            Line(imm,p-off,p+off,new(.48f,.52f,.58f),9*scale,inv);
+            Line(imm,p-axis,p+axis,Gold,10*scale,inv);
+            Key(x,vertical?"十字键 上下":"十字键 左右",action);
+        }
+        Key(570,Shortcut(visibility,pad),tracker.Manual?"恢复跟随":tracker.Mode==1?"切换简洁模式":"隐藏收集提示");
+        Key(830,Shortcut(cycle,pad),"切换缺项类别");
+        Pair(1100,up,down,true,"切换区域");
+        Pair(1360,previous,next,false,"清单翻页");
+
     }
     void Render(Imm* imm,Viewport* vp) {
+        if(tracker.Mode==2) {
+            var key=Shortcut(visibility,Globals.input.game.pad.connected);
+            Label(imm,960,82,$"  {key}    恢复收集清单  ",21,Gold,true);
+            return;
+        }
         if(!Matrix4x4.Invert(Matrix(vp->camera.viewproj),out var inverse))return;
         inverse=Matrix4x4.Transpose(inverse);
         var t=tracker;
         Vector2 center=mapRaster.NdcToPixel(Vector2.Zero);
         var pins=new List<(Item item,Vector2 p)>();
-        foreach(var i in t.Missing)if(Project(i,out var p))pins.Add((i,p));
-        var near=pins.MinBy(v=>Vector2.DistanceSquared(v.p,center));
+        foreach(var i in t.Missing)if(!i.Done && i.Area==t.Area && Project(i,out var p))pins.Add((i,p));
+        var near=pins.Count==0?default:pins.MinBy(v=>Vector2.DistanceSquared(v.p,center));
         bool close=near.item!=null && Vector2.Distance(near.p,center)<raster.Height*.085f;
         var page=t.Missing.Skip(t.Page*Progress.PageSize).Take(Progress.PageSize).ToArray();
         var marked=new HashSet<(int,int)>();
         foreach(var pin in pins.OrderByDescending(pin=>t.Mode==1 && page.Contains(pin.item))){
             if(!marked.Add(((int)pin.p.X,(int)pin.p.Y)))continue;
-            Pin(imm,pin.p,pin.item,(close && pin.item==near.item) || (t.Mode==1 && page.Contains(pin.item)),inverse);
+            int index=t.Mode==1?Array.FindIndex(page,i=>i.Face==pin.item.Face && i.Map==pin.item.Map)+1:0;
+            Pin(imm,pin.p,pin.item,(close && pin.item==near.item) || index>0,index,inverse);
         }
-        var focus=t.All.Where(i=>i.Group=="网络点" && Project(i,out _)).MinBy(i=>{
-            Project(i,out var p);return Vector2.DistanceSquared(p,center);});
-        int remain=t.All.Length-t.Acquired;
-        Label(imm,960,953,$"  收集  {t.Acquired} / {t.All.Length}    {100.0*t.Acquired/t.All.Length:0.0}%    还缺 {remain}  ",27,Gold,true);
-        if(focus!=null) {
-            int total=t.All.Count(i=>i.Area==focus.Area);
-            int left=t.All.Count(i=>i.Area==focus.Area && !i.Done);
-            Label(imm,960,915,$"  {focus.Area}周边   {total-left}/{total}    {t.Filter}  本屏缺 {pins.Count}  ",22,Mint,true);
-        } else Label(imm,960,915,$"  {t.Filter}    缺 {t.Missing.Length}    ·    本屏 {pins.Count}  ",22,Mint,true);
-        if(t.Mode==1) {
-            Label(imm,74,824,$"  {t.Filter}   缺 {t.Missing.Length}    {t.Page+1} / {t.Pages}  ",24,Gold);
+        int totalHere=t.Scope.Length,remain=totalHere-t.Acquired;
+        string follow=t.Manual?"手动选区":"跟随地图";
+        string summary=remain==0?"已收齐":$"还缺 {remain}";
+        Label(imm,960,950,$"  {t.Area}    {t.Acquired} / {totalHere}    {100.0*t.Acquired/totalHere:0.#}%    {summary}  ",28,remain==0?Mint:Gold,true);
+        string detail=t.Filter=="全部"?"全部类别":$"{t.Filter}缺 {t.Missing.Length}";
+        string view=remain==0?"本区没有缺项":pins.Count>0?$"本屏缺 {pins.Count}":"本屏无缺项标记";
+        Label(imm,960,909,$"  {follow}    {detail}    {view}  ",20,Mint,true);
+        if(t.Mode==1 && remain>0) {
+            Label(imm,64,830,$"  {t.Area}  ·  {t.Filter}缺 {t.Missing.Length}    {t.Page+1} / {t.Pages}  ",23,Gold);
             for(int k=0;k<page.Length;k++){
                 var i=page[k];float y=772-75*k;
-                Label(imm,74,y,$"  {i.Group}   {i.Name}  ",22,Color(i));
-                Label(imm,74,y-30,$"  {i.Area}   {(i.Face<0?"仅清单":i.Hint)}  ",18,White);
+                int id=i.Face<0?k+1:Array.FindIndex(page,w=>w.Face==i.Face && w.Map==i.Map)+1;
+                string name=i.Name.StartsWith(i.Group,StringComparison.Ordinal)?i.Name:i.Group+"   "+i.Name;
+                Label(imm,64,y,$"  {id}    {name}  ",22,Color(i));
+                string where=i.Face<0?"仅清单":pins.Any(v=>v.item==i)?"本屏":"屏外";
+                Label(imm,64,y-30,i.Face<0?"  仅清单  ":$"  {where}  ·  {i.Hint}  ",17,White);
             }
         }
         if(close){
             var item=near.item!;
             int others=pins.Count(p=>Vector2.Distance(p.p,near.p)<8)-1;
             string extra=others==0?"":$"   同处另有 {others} 项";
-            Label(imm,960,172,$"  {item.Group}    {item.Name}    ·    {item.Hint}{extra}  ",25,White,true);
+            Label(imm,960,181,$"  {item.Group}    {item.Name}    ·    {item.Hint}{extra}  ",25,White,true);
         } else if(pins.Count>0) {
             var occupied=new List<Vector2>();
             foreach(var pin in pins.OrderBy(v=>Vector2.DistanceSquared(v.p,center))) {
                 var a=MapCoordinates.ImmAnchor(pin.p,raster);
-                if(a.Y<185 || a.Y>850 || a.X<(t.Mode==1?565:180) || a.X>1700 ||
+                if(t.Mode==1 && !page.Contains(pin.item))continue;
+                if(a.Y<185 || a.Y>850 || a.X<(t.Mode==1?565:180) || a.X>1810 ||
                    occupied.Any(v=>Math.Abs(a.X-v.X)<272 && Math.Abs(a.Y-v.Y)<60))continue;
                 occupied.Add(a);
-                Label(imm,a.X,a.Y+28," "+pin.item.Name+" ",19,Color(pin.item),true);
+                Label(imm,Math.Min(a.X,1750),a.Y+35," "+pin.item.Name+" ",19,Color(pin.item),true);
                 if(occupied.Count==4)break;
             }
         }
-        Label(imm,960,117,"  F6  清单 / 隐藏     F7  类别     F8 / F9  翻页     移至中央查看详情  ",20,White,true);
+        Controls(imm,inverse);
     }
 }

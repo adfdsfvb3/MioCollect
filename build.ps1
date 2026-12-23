@@ -20,6 +20,6 @@ foreach($entry in $manifest.files | Select-Object -Skip 1) {
 }
 $refs=$libs | Where-Object Name -NotLike "*.Native.dll" | ForEach-Object { "/r:$($_.FullName)" }
 $files=Get-ChildItem src\*.cs | ForEach-Object FullName
-& $csc.FullName /nologo /noconfig /nostdlib /unsafe /target:library /optimize+ /deterministic /langversion:12 /nullable:enable /utf8output /codepage:65001 /resource:catalog.tsv,catalog.tsv /resource:src\runtime-compatibility.json,MioCollect.runtime-compatibility.json /out:dist\MioCollect\MioCollect.dll @refs @files
+& $csc.FullName /nologo /noconfig /nostdlib /unsafe /target:library /optimize+ /deterministic /langversion:12 /nullable:enable /utf8output /codepage:65001 /resource:catalog.tsv,catalog.tsv /resource:regions.tsv,regions.tsv /resource:src\runtime-compatibility.json,MioCollect.runtime-compatibility.json /out:dist\MioCollect\MioCollect.dll @refs @files
 if($LASTEXITCODE){throw 'Compilation failed'}
 Get-FileHash .\dist\MioCollect\MioCollect.dll

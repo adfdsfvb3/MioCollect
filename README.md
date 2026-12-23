@@ -1,8 +1,8 @@
 # MioCollect · MIO 全收集地图
 
-在《MIO: Memories in Orbit》的原生地图里查看收集进度。按 **M** 打开地图，彩色菱形会标出还没取得的目标。按 **F6** 展开中文缺项清单，按 **F7** 只看某一类物品。插件直接读取当前游戏进度，无需上传存档。
+**0.2 版**在《MIO: Memories in Orbit》的原生地图里，只显示当前区域的收集度和缺少的物品。移动地图时，统计范围跟随画面中心。左侧清单与地图上的金色编号对应，已收集项会从清单和 Mod 标记中消失。插件直接读取当前游戏进度，无需上传存档。
 
-**[下载 MioCollect 0.1 测试版](https://github.com/adfdsfvb3/MioCollect/releases/download/v0.1.0/MioCollect-0.1.zip)**　·　[发布记录与文件校验](https://github.com/adfdsfvb3/MioCollect/releases/tag/v0.1.0)　·　[反馈问题](https://github.com/adfdsfvb3/MioCollect/issues)
+[发布记录与安装包](https://github.com/adfdsfvb3/MioCollect/releases)　·　[反馈问题](https://github.com/adfdsfvb3/MioCollect/issues)
 
 > 剧透提示　截图与插件均可能显示未探索的地点、物品名称和首领。
 
@@ -15,7 +15,7 @@
 1. 确认已安装 [.NET 8 Runtime x64](https://dotnet.microsoft.com/download/dotnet/8.0)。在 Steam 库里右键 MIO，选择「管理 → 浏览本地文件」，找到 `mio.exe` 所在的文件夹。
 2. 从 [Mod Loader 2.0.3 发布页](https://github.com/MIO-Modding/mod-loader/releases/tag/2.0.3) 下载 `mio-mod-loader.zip`，解压到游戏根目录。确认 `winhttp.dll` 和 `mio-mod-loader` 文件夹与 `mio.exe` 同级。
 3. 在游戏根目录新建 `mods` 文件夹。从 [Modding API 2.0.3 发布页](https://github.com/MIO-Modding/mio-modding-api/releases/tag/2.0.3) 下载 `MioModdingApi.zip`，将压缩包内的文件解压到 `mods\MioModdingApi\`。已安装匹配版本前置的玩家可以跳过这两步。
-4. 下载上方的 **MioCollect-0.1.zip**，把压缩包里的整个 `MioCollect` 文件夹放入 `mods`。GitHub 自动生成的 Source code 包只含源码。
+4. 使用 **MioCollect-0.2.zip**，把压缩包里的整个 `MioCollect` 文件夹放入 `mods`。GitHub 自动生成的 Source code 包只含源码。
 5. 从 Steam 正常启动游戏。进入已有存档，打开原生地图。
 
 ```text
@@ -35,15 +35,20 @@ MIO/
 
 ## 地图操作
 
-| 默认按键 | 功能 |
-| --- | --- |
-| M | 打开原生地图 |
-| F6 | 在简洁模式、缺项清单、隐藏之间切换 |
-| F7 | 循环切换有缺项的类别，最后回到全部 |
-| F8 / F9 | 查看上一页或下一页，每页 8 项 |
-| 方向键、Q / E | 使用游戏原有的平移和缩放 |
+打开原生地图（键盘 **M**）后，底部显示操作提示。检测到手柄时，优先显示手柄键位。可在设置的 Mods 页更改绑定。
 
-将菱形移近屏幕中央可查看名称和提示。打开清单后，当前页的可见点位会放大并高亮为金色。多个目标可能共用一个商店或对话位置。编辑原生标记时，收集提示会暂时隐藏。
+| 手柄 | 键盘 | 功能 |
+| --- | --- | --- |
+| 按下左摇杆 L3 | F6 | 清单 → 简洁 → 隐藏 → 清单。手动选区时先恢复跟随 |
+| 按下右摇杆 R3 | F7 | 只在本区尚有缺项的类别和「全部」之间切换 |
+| 十字键上 / 下 | F4 / F5 | 手动查看上个 / 下个区域的进度和缺项，地图位置不变 |
+| 十字键左 / 右 | F8 / F9 | 清单上一页 / 下一页，每页 8 项 |
+| 左摇杆 | 方向键 | 平移地图 |
+| 左右扳机 | Q / E | 缩放地图 |
+
+**隐藏后怎么恢复？** 按一次 L3 或 F6，也可以关掉地图再打开。重新打开地图会恢复跟随并清除分类和页码。编辑游戏原生标记时，收集提示会暂时隐藏。
+
+将菱形移近屏幕中央可查看名称和提示。当页目标用金色编号标出，共用地点的条目可能共用编号。清单标明「本屏」「屏外」或「仅清单」。已收齐的区域只显示进度和操作提示。游戏原有的白色图标和玩家标记会保留。
 
 | 标记颜色 | 目标 |
 | --- | --- |
@@ -57,8 +62,8 @@ MIO/
 
 - 完成度按本插件的 **255 项**等权计算。古董获取和鉴定分别计数，网络点和监管者也分别计数。首领按击败记录判断，已花掉的老旧核心仍计入。清单不覆盖可重复资源、普通母贝、全部对话或全部成就。
 - **252 项有地图提示**。部分点位使用邻近地图边界、商店、对话或剧情区域作参照，尚未逐点走访。自我意识、序列号片段 04、地堡钥匙仅在清单中显示。
-- “周边”按目标最近的网络点分组，可能跨房间或区域。“本屏缺”受当前筛选和视野影响。
-- 可在游戏设置的 Mods 页停用或改键。底部提示始终显示默认键。其他修改原生地图的 Mod 可能存在冲突。
+- 以游戏房间边界和场景名称归并为 **19 个区域**。百分比按本区已取得数除以本区条目数计算，属于 Mod 统计。边界、过渡房间和无精确坐标的目标可能归到邻近区域。区域总数不受分类筛选影响，「本屏缺」只计筛选后落在视野内的目标。
+- 其他修改原生地图的 Mod 可能存在冲突。
 
 ## 排查与卸载
 
@@ -73,14 +78,16 @@ MIO/
 ```powershell
 $env:MIO_GAME_DIR = 'D:\SteamLibrary\steamapps\common\MIO'
 .\build.ps1 -Game $env:MIO_GAME_DIR
+.\tests\run.ps1 -Game $env:MIO_GAME_DIR
 ```
 
-编译结果位于 `dist\MioCollect\`。仓库已附 `catalog.tsv`。仅需重新生成清单时，使用 Python 3.14 并取得指定版本的参考清单。
+编译结果位于 `dist\MioCollect\`。仓库已附 `catalog.tsv` 和 `regions.tsv`。仅需重新生成清单时，使用 Python 3.14 并取得指定版本的参考清单。
 
 ```powershell
 git clone https://github.com/The-Black-Lodge/mio-save-analyzer.git research/analyzer
 git -C research/analyzer checkout 4d8958ae9aea71529a7cc6175983244c53327e78
 python catalog.py
+python regions.py
 python check.py
 ```
 
