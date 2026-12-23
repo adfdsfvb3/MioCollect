@@ -17,6 +17,7 @@
 !/docs/
 /docs/*
 !/docs/map.jpg
+!/docs/world.jpg
 !/dist/
 /dist/*
 !/dist/MioCollect/

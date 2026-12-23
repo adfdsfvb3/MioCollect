@@ -2,20 +2,26 @@
 
 **0.3.2 版**在《MIO: Memories in Orbit》的原生地图里默认跟随角色所在区域，拖动地图时保留本区统计。同时按 **LT + RT**、按 **F3** 或点击「全图收集度」可查看全图进度和按区域排列的缺项，再次操作返回本区。左侧清单与地图上的金色编号对应，已收集项会从清单和 Mod 标记中消失。插件直接读取当前游戏进度，无需上传存档。
 
-[发布记录与安装包](https://github.com/adfdsfvb3/MioCollect/releases)　·　[反馈问题](https://github.com/adfdsfvb3/MioCollect/issues)
+**[下载 MioCollect 0.3.2 安装包](https://github.com/adfdsfvb3/MioCollect/releases/download/v0.3.2/MioCollect-0.3.2.zip)**　·　[安装说明](#安装)　·　[更新记录](https://github.com/adfdsfvb3/MioCollect/releases)　·　[反馈问题](https://github.com/adfdsfvb3/MioCollect/issues)
 
 > 剧透提示　截图与插件均可能显示未探索的地点、物品名称和首领。
 
-![Steam 实机截图，原生地图上的收集进度、缺项清单与彩色标记](docs/map.jpg)
+**全图模式**　左侧清单按区域排列。图中全图还缺 45 项，其中 31 项在当前视野内，金色编号对应清单的这一页。
+
+![Steam 实机截图，MIO 原生地图的全图收集度、区域名称和金色编号](docs/world.jpg)
+
+**本区模式**　制造厂已收集 7/10，剩余的蜡烛、镀层部件和首领单独列出。点击底部「全图收集度」即可换回全图。
+
+![Steam 实机截图，制造厂缺项和键鼠快捷键栏](docs/map.jpg)
 
 ## 安装
 
-适用 **Windows x64、Steam Build 22054367（r21756）**。其他版本尚未验证。请先退出游戏并备份存档。
+适用 **Windows x64、Steam Build 22054367（r21756）**。插件会在加载时校验游戏和前置文件，版本不匹配时会停用。请先退出游戏并备份存档。
 
 1. 确认已安装 [.NET 8 Runtime x64](https://dotnet.microsoft.com/download/dotnet/8.0)。在 Steam 库里右键 MIO，选择「管理 → 浏览本地文件」，找到 `mio.exe` 所在的文件夹。
 2. 从 [Mod Loader 2.0.3 发布页](https://github.com/MIO-Modding/mod-loader/releases/tag/2.0.3) 下载 `mio-mod-loader.zip`，解压到游戏根目录。确认 `winhttp.dll` 和 `mio-mod-loader` 文件夹与 `mio.exe` 同级。
 3. 在游戏根目录新建 `mods` 文件夹。从 [Modding API 2.0.3 发布页](https://github.com/MIO-Modding/mio-modding-api/releases/tag/2.0.3) 下载 `MioModdingApi.zip`，将压缩包内的文件解压到 `mods\MioModdingApi\`。已安装匹配版本前置的玩家可以跳过这两步。
-4. 使用 **MioCollect-0.3.2.zip**，把压缩包里的整个 `MioCollect` 文件夹放入 `mods`。GitHub 自动生成的 Source code 包只含源码。
+4. 下载 **MioCollect-0.3.2.zip**，把压缩包里的整个 `MioCollect` 文件夹放入 `mods`。升级时可覆盖同名插件文件。GitHub 自动生成的 Source code 包只含源码。
 5. 从 Steam 正常启动游戏。进入已有存档，打开原生地图。
 
 ```text
@@ -68,6 +74,7 @@ MIO/
 - 完成度按本插件的 **255 项**等权计算。古董获取和鉴定分别计数，网络点和监管者也分别计数。首领按击败记录判断，已花掉的老旧核心仍计入。清单不覆盖可重复资源、普通母贝、全部对话或全部成就。
 - **252 项有地图提示**。部分点位使用邻近地图边界、商店、对话或剧情区域作参照，尚未逐点走访。自我意识、序列号片段 04、地堡钥匙仅在清单中显示。
 - 以游戏房间边界和场景名称归并为 **19 个区域**。百分比按本区已取得数除以本区条目数计算，属于 Mod 统计。边界、过渡房间和无精确坐标的目标可能归到邻近区域。区域总数不受分类筛选影响，「本屏缺」只计筛选后落在视野内的目标。
+- 部分游戏字体会把「鉴定」显示成「 定」。同一地点的古董鉴定条目可能共用编号。
 - 其他修改原生地图的 Mod 可能存在冲突。
 
 ## 排查与卸载
