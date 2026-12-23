@@ -23,6 +23,19 @@ internal sealed class ControlsState {
         else if(connected && (padPressed || (stick && !stickEngaged)))Current=Device.Pad;
         stickEngaged=stick;
     }
+    // A chord stays latched until BOTH triggers are released, including staggered releases.
+    internal bool BlockingZoom { get; private set; }
+    internal bool TriggerPair(bool left,bool right){
+        if(!left && !right)BlockingZoom=false;
+        if(BlockingZoom || !left || !right)return false;
+        Current=Device.Pad;
+        BlockingZoom=true;
+        return true;
+    }
+    internal void ResetMap(){
+        Cancel();
+        BlockingZoom=false;
+    }
     internal void Cancel(){started=null;fired=false;}
     internal int Gesture(bool pressed,bool down,long now){
         if(pressed && !started.HasValue){started=now;fired=false;}

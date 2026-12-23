@@ -82,7 +82,7 @@ public sealed unsafe partial class CollectionMap
             Key.Key_pg_up=>"PgUp",Key.Key_pg_down=>"PgDn",Key.Key_dummy=>"",
             _=>opt.Key.ToString().Replace("Key_","")};
         string pad=opt.Button switch {
-            Gamepad_button.Btn_leftstick=>"L3  按下左摇杆",Gamepad_button.Btn_rightstick=>"R3  按下右摇杆",
+            Gamepad_button.Btn_leftstick=>"按下左摇杆",Gamepad_button.Btn_rightstick=>"按下右摇杆",
             Gamepad_button.Btn_dpup=>"十字上",Gamepad_button.Btn_dpdown=>"十字下",
             Gamepad_button.Btn_dpleft=>"十字左",Gamepad_button.Btn_dpright=>"十字右",
             Gamepad_button.Btn_none=>"",_=>opt.Button.ToString().Replace("Btn_","").ToUpperInvariant()};
@@ -144,8 +144,8 @@ public sealed unsafe partial class CollectionMap
         }
         Key(455,Shortcut(visibility,pad),display);
         Key(705,Shortcut(cycle,pad),"切换缺项类别");
-        string scopeKey=pad && scope.Button==Gamepad_button.Btn_none && cycle.Button!=Gamepad_button.Btn_none?
-            "长按 "+(cycle.Button==Gamepad_button.Btn_rightstick?"R3":cycle.Button==Gamepad_button.Btn_leftstick?"L3":Shortcut(cycle,true)):
+        string scopeKey=pairEnabled.Value?"LT + RT 同按":scope.Button==Gamepad_button.Btn_none && cycle.Button!=Gamepad_button.Btn_none?
+            "长按 "+(cycle.Button==Gamepad_button.Btn_rightstick?"右摇杆":cycle.Button==Gamepad_button.Btn_leftstick?"左摇杆":Shortcut(cycle,true)):
             Shortcut(scope,pad);
         Key(960,scopeKey,toggle);
         Pair(1215,up,down,true,"切换区域");

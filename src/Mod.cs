@@ -33,7 +33,7 @@ public sealed unsafe partial class CollectionMap : Mod
     private float alpha;
     private Progress tracker=null!;
     private KeybindOption visibility=null!,cycle=null!,next=null!,previous=null!,up=null!,down=null!;
-    private ToggleOption active=null!,followMap=null!;
+    private ToggleOption active=null!,followMap=null!,pairEnabled=null!;
     private KeybindOption scope=null!;
     readonly ControlsState controls=new();
     private uint sampled=uint.MaxValue;
@@ -68,7 +68,7 @@ public sealed unsafe partial class CollectionMap : Mod
         try {
             Directory.CreateDirectory(GetModConfigPath());
             logFile=Path.Combine(GetModConfigPath(),"status.log");
-            System.IO.File.WriteAllText(logFile,"MioCollect 0.3.1\n");
+            System.IO.File.WriteAllText(logFile,"MioCollect 0.3.2\n");
             var check=RuntimeCompatibility.CheckEmbedded(typeof(CollectionMap).Assembly,Environment.ProcessPath,[
                 RuntimeCompatibility.LoadedDependency.Capture("mio-mod-loader/MioBinds.dll",typeof(Game).Assembly),
                 RuntimeCompatibility.LoadedDependency.Capture("mio-mod-loader/MioModLoader.dll",typeof(Mod).Assembly),
@@ -77,9 +77,10 @@ public sealed unsafe partial class CollectionMap : Mod
             Log(check.Reason);
             if(!check.Supported)return;
             tracker=new();
-            var page=ModMenu.RegisterMod(this,"全收集地图","默认跟随角色所在区域。长按类别键切换全图，移动鼠标后可点击下方按钮。");
+            var page=ModMenu.RegisterMod(this,"全收集地图","同时按下两个扳机查看全图。左右摇杆可以像按钮一样向下按。");
             active=page.RegisterToggle("enabled","启用收集地图",true);
             followMap=page.RegisterToggle("followMap","改为跟随地图中心（默认跟随角色）",false);
+            pairEnabled=page.RegisterToggle("triggerPair","同时按下 LT + RT 切换本区和全图",true);
             scope=page.RegisterKeybind("scope","本区 / 全图收集度",Key.Key_F3,Gamepad_button.Btn_none);
             visibility=page.RegisterKeybind("display","清单 / 简洁 / 隐藏 · 返回跟随",Key.Key_F6,Gamepad_button.Btn_leftstick);
             cycle=page.RegisterKeybind("filter","切换缺项类别 · 手柄长按切换全图",Key.Key_F7,Gamepad_button.Btn_rightstick);
@@ -99,15 +100,15 @@ public sealed unsafe partial class CollectionMap : Mod
     }
     private void Fail(Exception ex){failed=true;Log(ex.ToString());}
     private void Recover(Exception ex) {
-        ready=false;held=0;controls.Cancel();clicking=false;
+        ready=false;held=0;controls.ResetMap();clicking=false;
         if(errors++<4)Log("Overlay recovered: "+ex);
     }
     private void Update(nint self,nint node,ulong packed) {
-        bool consume=false,consumeClick=false;
+        bool consume=false,consumeClick=false,consumeZoom=false;
         try {
             var info=*(Ui_update_info*)&packed;
             if(!failed && self==(nint)Globals.game.map.d){
-                if(!Open()){held=0;wasOpen=false;controls.Cancel();clicking=false;}
+                if(!Open()){held=0;wasOpen=false;controls.ResetMap();clicking=false;}
                 else if(info.handle_inputs && wasOpen) {
                     static bool Down(KeybindOption k)=>k.WasPressed || k.IsDown;
                     Sample();
@@ -118,6 +119,12 @@ public sealed unsafe partial class CollectionMap : Mod
                     consumeClick=clicking;
                     int clicked=clicking && left.pressed?hit:0;
                     if(!left.down)clicking=false;
+                    static bool Trigger(Input_btn b)=>b.down || b.pressed || b.value>=.55f;
+                    bool pair=pairEnabled.Value && gameInput.pad.connected;
+                    bool chord=controls.TriggerPair(
+                        pair && Trigger(gameInput.pad.buttons.data[(int)Gamepad_button.Btn_lefttrigger]),
+                        pair && Trigger(gameInput.pad.buttons.data[(int)Gamepad_button.Btn_righttrigger]));
+                    consumeZoom=controls.BlockingZoom;
                     bool useHold=scope.Button==Gamepad_button.Btn_none && gameInput.pad.connected &&
                         cycle.Button>Gamepad_button.Btn_none && cycle.Button<Gamepad_button.Btn_count;
                     var btn=useHold?gameInput.pad.buttons.data[(int)cycle.Button]:default;
@@ -125,18 +132,18 @@ public sealed unsafe partial class CollectionMap : Mod
                     int gesture=controls.Gesture(btn.pressed,btn.down,Environment.TickCount64);
                     int input=(Down(visibility)?1:0)|(Down(cycle) && !(btn.down||btn.pressed)?2:0)|(Down(previous)?4:0)|
                               (Down(next)?8:0)|(Down(up)?16:0)|(Down(down)?32:0)|(Down(scope)?64:0);
-                    int pressed=clicked!=0?clicked:gesture!=0?gesture:input & ~held;
+                    int pressed=chord?64:clicked!=0?clicked:gesture!=0?gesture:input & ~held;
                     if(clicked!=0 || (pressed&~2)!=0)controls.Cancel();
                     held=input;
                     consume=(input&60)!=0;
                     if(pressed!=0){
                         tracker.Input(pressed);
-                        Log($"Panel {tracker.Mode}, {tracker.Area}, {tracker.Filter}, page {tracker.Page+1}, device={controls.Current}, key={pressed}");
+                        Log($"Panel {tracker.Mode}, {tracker.Area}, {tracker.Filter}, page {tracker.Page+1}, device={controls.Current}, key={pressed}, pair={chord}");
                     }
                 }
             }
         }catch(Exception ex){Recover(ex);}
-        if(!consume && !consumeClick){updateHook.Trampoline!(self,node,packed);return;}
+        if(!consume && !consumeClick && !consumeZoom){updateHook.Trampoline!(self,node,packed);return;}
         // D-pad shortcuts should not pan the map out from under the selection.
         // Only mask our bound directions for this map callback. Leave the stick alone.
         ref var pad=ref Globals.input.game.pad;
@@ -144,6 +151,10 @@ public sealed unsafe partial class CollectionMap : Mod
         ref var mouseLeft=ref Globals.input.game.mouse.buttons.data[(int)Mouse_button.Mouse_left];
         var oldLeft=mouseLeft;
         try {
+            if(consumeZoom){
+                pad.buttons.data[(int)Gamepad_button.Btn_lefttrigger]=default;
+                pad.buttons.data[(int)Gamepad_button.Btn_righttrigger]=default;
+            }
             if(consumeClick)mouseLeft=default;
             if(consume)for(int i=(int)Gamepad_button.Btn_dpdown;i<=(int)Gamepad_button.Btn_dpup;i++){
                 var button=(Gamepad_button)i;
@@ -151,7 +162,7 @@ public sealed unsafe partial class CollectionMap : Mod
                     pad.buttons.data[i]=default;
             }
             updateHook.Trampoline!(self,node,packed);
-        }finally{if(consume)pad.buttons=old;if(consumeClick)mouseLeft=oldLeft;}
+        }finally{if(consume || consumeZoom)pad.buttons=old;if(consumeClick)mouseLeft=oldLeft;}
     }
     private bool Open() {
         if(failed || !active.Value)return false;
@@ -188,7 +199,7 @@ public sealed unsafe partial class CollectionMap : Mod
         try {
             uint now=Globals.game.frame;
             bool entering=!wasOpen || unchecked(now-frame)>2;
-            if(entering){tracker.Reopen();controls.Cancel();clicking=false;held=0;wasOpen=true;hasSave=false;centerArea="";}
+            if(entering){tracker.Reopen();controls.ResetMap();clicking=false;held=0;wasOpen=true;hasSave=false;centerArea="";}
             frame=now; mapRaster=raster;
             var room=Globals.game.current_zone_id;
             string id=room.size is >0 and <=128 && room.data.data!=null?

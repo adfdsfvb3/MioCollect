@@ -37,6 +37,14 @@ static class Checks
         Require(c.Gesture(true,true,0)==0 && c.Gesture(false,false,190)==2,"tap");
         Require(c.Gesture(true,true,300)==0 && c.Gesture(false,true,800)==64 &&
             c.Gesture(false,true,900)==0 && c.Gesture(false,false,910)==0,"hold once");
+        Require(!c.TriggerPair(true,false) && !c.BlockingZoom,"LT alone zooms");
+        Require(c.TriggerPair(true,true) && c.PadHints && c.BlockingZoom,"chord");
+        Require(!c.TriggerPair(true,true) && !c.TriggerPair(false,true) && c.BlockingZoom,"hold and stagger");
+        Require(!c.TriggerPair(true,true) && !c.TriggerPair(false,false) && !c.BlockingZoom,"must release both");
+        Require(!c.TriggerPair(false,true) && !c.BlockingZoom && c.TriggerPair(true,true),"RT first");
+        c.ResetMap();
+        Require(!c.BlockingZoom && c.TriggerPair(true,true),"simultaneous triggers");
+        c.ResetMap();
         Require(ControlsState.Hit(new(462,104),false)==64 && ControlsState.Hit(new(794,68),false)==32 &&
                 ControlsState.Hit(new(960,104),false)==1 && ControlsState.Hit(new(960,83),true)==1 &&
                 ControlsState.Hit(new(960,540),false)==0,"click bounds");
@@ -73,6 +81,6 @@ static class Checks
         Require(t.Area==t.Areas[^1],"previous area");
         t.Input(1);t.Follow(t.Areas[2]);
         Require(!t.Manual && t.Area==t.Areas[2] && t.Mode==1,"return to center");
-        Console.WriteLine("PASS: input devices, mouse targets, long press, world, room tracking, 19 regions, 255 entries, 252 positions, filters, paging, complete areas, hide/restore, follow");
+        Console.WriteLine("PASS: LT+RT, input devices, mouse targets, long press, world, room tracking, 19 regions, 255 entries, 252 positions, filters, paging, complete areas, hide/restore, follow");
     }
 }
