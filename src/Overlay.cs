@@ -86,12 +86,38 @@ public sealed unsafe partial class CollectionMap
             Gamepad_button.Btn_dpup=>"十字上",Gamepad_button.Btn_dpdown=>"十字下",
             Gamepad_button.Btn_dpleft=>"十字左",Gamepad_button.Btn_dpright=>"十字右",
             Gamepad_button.Btn_none=>"",_=>opt.Button.ToString().Replace("Btn_","").ToUpperInvariant()};
-        if(key=="" && opt.MouseButton!=Mouse_button.Mouse_none)key=opt.MouseButton.ToString();
+        if(key=="" && opt.MouseButton!=Mouse_button.Mouse_none)key=opt.MouseButton switch {
+            Mouse_button.Mouse_left=>"鼠标左键",Mouse_button.Mouse_right=>"鼠标右键",
+            Mouse_button.Mouse_middle=>"鼠标中键",Mouse_button.Mouse_forward=>"鼠标前进",
+            Mouse_button.Mouse_back=>"鼠标后退",_=>"鼠标"};
         if(key=="" && pad=="")return "未绑定";
         return (controller && pad!="") || key==""?pad:key;
     }
     void Controls(Imm* imm,Matrix4x4 inv){
-        bool pad=Globals.input.game.pad.connected;
+        string display=tracker.Manual?"恢复跟随":tracker.Mode==1?"简洁模式":"隐藏清单";
+        string toggle=tracker.Global?"返回本区":"全图收集度";
+        bool pad=controls.PadHints;
+        if(!pad){
+            // Keep identical shortcuts and hit areas when alternating between mouse and keyboard.
+            int hover=ControlsState.Hit(Pointer(),false);
+            foreach(int action in ControlsState.MouseActions){
+                var (binding,caption)=action switch {
+                    64=>(scope,toggle),16=>(up,"上个区域"),32=>(down,"下个区域"),
+                    1=>(visibility,display),2=>(cycle,"切换类别"),
+                    4=>(previous,"上一页"),8=>(next,"下一页"),
+                    _=>throw new InvalidOperationException("Missing shortcut")
+                };
+                float x=ControlsState.ButtonX(Array.IndexOf(ControlsState.MouseActions,action));
+                bool over=hover==action && controls.Current==Device.Mouse;
+                string key=binding.Key==MioGame.Key.Key_dummy && binding.MouseButton==Mouse_button.Mouse_none?
+                    "左键":Shortcut(binding,false);
+                Label(imm,x,104,$"   {key}   ",22,over?Mint:Gold,true);
+                Label(imm,x,68,$"  {caption}  ",20,over?Mint:White,true);
+            }
+            if(controls.Current==Device.Mouse)
+                Label(imm,1580,85,"  左键点击  ",18,White,true);
+            return;
+        }
         void Key(float x,string button,string action) {
             Label(imm,x,105,$"  {button}  ",22,Gold,true);
             Label(imm,x,68,$"  {action}  ",20,White,true);
@@ -116,15 +142,20 @@ public sealed unsafe partial class CollectionMap
             Line(imm,p-axis,p+axis,Gold,10*scale,inv);
             Key(x,vertical?"十字键 上下":"十字键 左右",action);
         }
-        Key(570,Shortcut(visibility,pad),tracker.Manual?"恢复跟随":tracker.Mode==1?"切换简洁模式":"隐藏收集提示");
-        Key(830,Shortcut(cycle,pad),"切换缺项类别");
-        Pair(1100,up,down,true,"切换区域");
-        Pair(1360,previous,next,false,"清单翻页");
+        Key(455,Shortcut(visibility,pad),display);
+        Key(705,Shortcut(cycle,pad),"切换缺项类别");
+        string scopeKey=pad && scope.Button==Gamepad_button.Btn_none && cycle.Button!=Gamepad_button.Btn_none?
+            "长按 "+(cycle.Button==Gamepad_button.Btn_rightstick?"R3":cycle.Button==Gamepad_button.Btn_leftstick?"L3":Shortcut(cycle,true)):
+            Shortcut(scope,pad);
+        Key(960,scopeKey,toggle);
+        Pair(1215,up,down,true,"切换区域");
+        Pair(1465,previous,next,false,"清单翻页");
 
     }
     void Render(Imm* imm,Viewport* vp) {
         if(tracker.Mode==2) {
-            var key=Shortcut(visibility,Globals.input.game.pad.connected);
+            var key=Shortcut(visibility,controls.PadHints);
+            if(!controls.PadHints)key=visibility.Key==MioGame.Key.Key_dummy?"左键点击":key+" 或左键点击";
             Label(imm,960,82,$"  {key}    恢复收集清单  ",21,Gold,true);
             return;
         }
@@ -133,9 +164,13 @@ public sealed unsafe partial class CollectionMap
         var t=tracker;
         Vector2 center=mapRaster.NdcToPixel(Vector2.Zero);
         var pins=new List<(Item item,Vector2 p)>();
-        foreach(var i in t.Missing)if(!i.Done && i.Area==t.Area && Project(i,out var p))pins.Add((i,p));
+        foreach(var i in t.Missing)if(!i.Done && Project(i,out var p))pins.Add((i,p));
+        if(controls.Current==Device.Mouse){
+            var pos=Pointer();
+            center=raster.NdcToPixel(new(pos.X/960-1,pos.Y/540-1));
+        }
         var near=pins.Count==0?default:pins.MinBy(v=>Vector2.DistanceSquared(v.p,center));
-        bool close=near.item!=null && Vector2.Distance(near.p,center)<raster.Height*.085f;
+        bool close=near.item!=null && Vector2.Distance(near.p,center)<raster.Height*(controls.Current==Device.Mouse?.027f:.085f);
         var page=t.Missing.Skip(t.Page*Progress.PageSize).Take(Progress.PageSize).ToArray();
         var marked=new HashSet<(int,int)>();
         foreach(var pin in pins.OrderByDescending(pin=>t.Mode==1 && page.Contains(pin.item))){
@@ -144,11 +179,11 @@ public sealed unsafe partial class CollectionMap
             Pin(imm,pin.p,pin.item,(close && pin.item==near.item) || index>0,index,inverse);
         }
         int totalHere=t.Scope.Length,remain=totalHere-t.Acquired;
-        string follow=t.Manual?"手动选区":"跟随地图";
+        string follow=t.Global?$"全图总计    所在区域 {t.Home}":t.Manual?"手动选区":usingCenter?"跟随地图":"跟随角色";
         string summary=remain==0?"已收齐":$"还缺 {remain}";
         Label(imm,960,950,$"  {t.Area}    {t.Acquired} / {totalHere}    {100.0*t.Acquired/totalHere:0.#}%    {summary}  ",28,remain==0?Mint:Gold,true);
         string detail=t.Filter=="全部"?"全部类别":$"{t.Filter}缺 {t.Missing.Length}";
-        string view=remain==0?"本区没有缺项":pins.Count>0?$"本屏缺 {pins.Count}":"本屏无缺项标记";
+        string view=remain==0?"没有缺项":pins.Count>0?$"本屏缺 {pins.Count}":"本屏无缺项标记";
         Label(imm,960,909,$"  {follow}    {detail}    {view}  ",20,Mint,true);
         if(t.Mode==1 && remain>0) {
             Label(imm,64,830,$"  {t.Area}  ·  {t.Filter}缺 {t.Missing.Length}    {t.Page+1} / {t.Pages}  ",23,Gold);
@@ -158,14 +193,15 @@ public sealed unsafe partial class CollectionMap
                 string name=i.Name.StartsWith(i.Group,StringComparison.Ordinal)?i.Name:i.Group+"   "+i.Name;
                 Label(imm,64,y,$"  {id}    {name}  ",22,Color(i));
                 string where=i.Face<0?"仅清单":pins.Any(v=>v.item==i)?"本屏":"屏外";
-                Label(imm,64,y-30,i.Face<0?"  仅清单  ":$"  {where}  ·  {i.Hint}  ",17,White);
+                string location=t.Global?i.Area+"  ·  ":"";
+                Label(imm,64,y-30,$"  {location}{where}{(i.Face<0?"":"  ·  "+i.Hint)}  ",17,White);
             }
         }
         if(close){
             var item=near.item!;
             int others=pins.Count(p=>Vector2.Distance(p.p,near.p)<8)-1;
             string extra=others==0?"":$"   同处另有 {others} 项";
-            Label(imm,960,181,$"  {item.Group}    {item.Name}    ·    {item.Hint}{extra}  ",25,White,true);
+            Label(imm,960,181,$"  {item.Area}    {item.Group}    {item.Name}    ·    {item.Hint}{extra}  ",25,White,true);
         } else if(pins.Count>0) {
             var occupied=new List<Vector2>();
             foreach(var pin in pins.OrderBy(v=>Vector2.DistanceSquared(v.p,center))) {

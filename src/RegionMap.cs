@@ -9,6 +9,7 @@ public sealed unsafe partial class CollectionMap {
     Tri[] triangulation=[];
     Vector2 lastCenter=new(float.NaN,float.NaN);
     int lastShift=-1;
+    bool usingCenter;
     string centerArea="";
     static float Cross(Vector2 a,Vector2 b)=>a.X*b.Y-a.Y*b.X;
     static float Segment(Vector2 p,Vector2 a,Vector2 b){
@@ -46,7 +47,7 @@ public sealed unsafe partial class CollectionMap {
         triangulation=list.ToArray();
     }
     void TrackCenter(){
-        if(tracker.Manual)return;
+
         if(triangulation.Length==0)LoadMesh();
         // Invert the two screen coordinates of the actual map draw, including its UI pass.
         var m=ui*map;

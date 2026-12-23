@@ -35,3 +35,4 @@
 /tests/*
 !/tests/Checks.cs
 !/tests/run.ps1
+!/zones.tsv

@@ -1,6 +1,6 @@
 # MioCollect · MIO 全收集地图
 
-**0.2 版**在《MIO: Memories in Orbit》的原生地图里，只显示当前区域的收集度和缺少的物品。移动地图时，统计范围跟随画面中心。左侧清单与地图上的金色编号对应，已收集项会从清单和 Mod 标记中消失。插件直接读取当前游戏进度，无需上传存档。
+**0.3.1 版**在《MIO: Memories in Orbit》的原生地图里默认跟随角色所在区域，拖动地图时保留本区统计。按 **F3**、长按 **R3** 或点击「全图收集度」可查看全图进度和按区域排列的缺项，再次操作返回本区。左侧清单与地图上的金色编号对应，已收集项会从清单和 Mod 标记中消失。插件直接读取当前游戏进度，无需上传存档。
 
 [发布记录与安装包](https://github.com/adfdsfvb3/MioCollect/releases)　·　[反馈问题](https://github.com/adfdsfvb3/MioCollect/issues)
 
@@ -15,7 +15,7 @@
 1. 确认已安装 [.NET 8 Runtime x64](https://dotnet.microsoft.com/download/dotnet/8.0)。在 Steam 库里右键 MIO，选择「管理 → 浏览本地文件」，找到 `mio.exe` 所在的文件夹。
 2. 从 [Mod Loader 2.0.3 发布页](https://github.com/MIO-Modding/mod-loader/releases/tag/2.0.3) 下载 `mio-mod-loader.zip`，解压到游戏根目录。确认 `winhttp.dll` 和 `mio-mod-loader` 文件夹与 `mio.exe` 同级。
 3. 在游戏根目录新建 `mods` 文件夹。从 [Modding API 2.0.3 发布页](https://github.com/MIO-Modding/mio-modding-api/releases/tag/2.0.3) 下载 `MioModdingApi.zip`，将压缩包内的文件解压到 `mods\MioModdingApi\`。已安装匹配版本前置的玩家可以跳过这两步。
-4. 使用 **MioCollect-0.2.zip**，把压缩包里的整个 `MioCollect` 文件夹放入 `mods`。GitHub 自动生成的 Source code 包只含源码。
+4. 使用 **MioCollect-0.3.1.zip**，把压缩包里的整个 `MioCollect` 文件夹放入 `mods`。GitHub 自动生成的 Source code 包只含源码。
 5. 从 Steam 正常启动游戏。进入已有存档，打开原生地图。
 
 ```text
@@ -35,18 +35,21 @@ MIO/
 
 ## 地图操作
 
-打开原生地图（键盘 **M**）后，底部显示操作提示。检测到手柄时，优先显示手柄键位。可在设置的 Mods 页更改绑定。
+打开原生地图（键盘 **M**）后，底部会显示最近使用的操作方式。键盘和鼠标共用快捷键栏，移动鼠标不会隐藏 F 键。用左键直接点击按键或下方文字，悬停在地图标记上可查看详情。使用手柄时，提示栏自动换成手柄键位。
+
+可在设置的 Mods 页改键，或打开「改为跟随地图中心」。当游戏没有提供可识别的房间时，插件也会按地图中心判断区域。给全图功能单独绑定手柄按键后，R3 只负责切换类别。
 
 | 手柄 | 键盘 | 功能 |
 | --- | --- | --- |
+| 长按 R3 约半秒 | F3 | 全图与本区切换，重置类别和页码 |
 | 按下左摇杆 L3 | F6 | 清单 → 简洁 → 隐藏 → 清单。手动选区时先恢复跟随 |
-| 按下右摇杆 R3 | F7 | 只在本区尚有缺项的类别和「全部」之间切换 |
+| 短按右摇杆 R3 | F7 | 只在当前统计范围尚有缺项的类别和「全部」之间切换 |
 | 十字键上 / 下 | F4 / F5 | 手动查看上个 / 下个区域的进度和缺项，地图位置不变 |
 | 十字键左 / 右 | F8 / F9 | 清单上一页 / 下一页，每页 8 项 |
 | 左摇杆 | 方向键 | 平移地图 |
 | 左右扳机 | Q / E | 缩放地图 |
 
-**隐藏后怎么恢复？** 按一次 L3 或 F6，也可以关掉地图再打开。重新打开地图会恢复跟随并清除分类和页码。编辑游戏原生标记时，收集提示会暂时隐藏。
+**隐藏后怎么恢复？** 按一次 L3 或 F6，用鼠标点击底部恢复提示，或关掉地图再打开。重新打开地图会恢复跟随并清除分类和页码。编辑游戏原生标记时，收集提示会暂时隐藏。
 
 将菱形移近屏幕中央可查看名称和提示。当页目标用金色编号标出，共用地点的条目可能共用编号。清单标明「本屏」「屏外」或「仅清单」。已收齐的区域只显示进度和操作提示。游戏原有的白色图标和玩家标记会保留。
 
@@ -81,7 +84,7 @@ $env:MIO_GAME_DIR = 'D:\SteamLibrary\steamapps\common\MIO'
 .\tests\run.ps1 -Game $env:MIO_GAME_DIR
 ```
 
-编译结果位于 `dist\MioCollect\`。仓库已附 `catalog.tsv` 和 `regions.tsv`。仅需重新生成清单时，使用 Python 3.14 并取得指定版本的参考清单。
+编译结果位于 `dist\MioCollect\`。仓库已附 `catalog.tsv`、`zones.tsv` 和 `regions.tsv`。仅需重新生成清单时，使用 Python 3.14 并取得指定版本的参考清单。
 
 ```powershell
 git clone https://github.com/The-Black-Lodge/mio-save-analyzer.git research/analyzer

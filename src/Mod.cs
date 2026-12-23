@@ -33,7 +33,33 @@ public sealed unsafe partial class CollectionMap : Mod
     private float alpha;
     private Progress tracker=null!;
     private KeybindOption visibility=null!,cycle=null!,next=null!,previous=null!,up=null!,down=null!;
-    private ToggleOption active=null!;
+    private ToggleOption active=null!,followMap=null!;
+    private KeybindOption scope=null!;
+    readonly ControlsState controls=new();
+    private uint sampled=uint.MaxValue;
+    private Vector2 mouseOrigin,mouseSize;
+    private bool clicking;
+    private Vector2 Pointer(){
+        var p=Globals.input.mouse.pos;
+        var pos=(new Vector2(p.x,p.y)-mouseOrigin)/mouseSize;
+        return new(pos.X*1920,(1-pos.Y)*1080);
+    }
+    private void Sample(){
+        if(sampled==Globals.game.frame)return;
+        sampled=Globals.game.frame;
+        ref var input=ref Globals.input.game;
+        ref var pad=ref input.pad;
+        ref var mouse=ref Globals.input.mouse;
+        bool key=false,button=false,click=mouse.scroll.x!=0 || mouse.scroll.y!=0;
+        for(int i=1;i<512;i++)if(input.kb.keys.keys.data[i].pressed){key=true;break;}
+        for(int i=1;i<(int)Gamepad_button.Btn_leftx;i++)button|=pad.buttons.data[i].pressed;
+        for(int i=1;i<(int)Mouse_button.Mouse_button_count;i++)click|=mouse.buttons.data[i].pressed;
+        static float Norm(Vec_float_2 v)=>v.x*v.x+v.y*v.y;
+        var old=controls.Current;
+        controls.Detect(pad.connected,button,Math.Max(Norm(pad.left_joy_dir),Norm(pad.right_joy_dir)),
+                        key,click,new(mouse.pos.x,mouse.pos.y));
+        if(wasOpen && old!=controls.Current)Log("Hints "+controls.Current);
+    }
     private string logFile="";
     private void Log(string message) {
         try { System.IO.File.AppendAllText(logFile,message+"\n"); } catch {}
@@ -42,7 +68,7 @@ public sealed unsafe partial class CollectionMap : Mod
         try {
             Directory.CreateDirectory(GetModConfigPath());
             logFile=Path.Combine(GetModConfigPath(),"status.log");
-            System.IO.File.WriteAllText(logFile,"MioCollect 0.2\n");
+            System.IO.File.WriteAllText(logFile,"MioCollect 0.3.1\n");
             var check=RuntimeCompatibility.CheckEmbedded(typeof(CollectionMap).Assembly,Environment.ProcessPath,[
                 RuntimeCompatibility.LoadedDependency.Capture("mio-mod-loader/MioBinds.dll",typeof(Game).Assembly),
                 RuntimeCompatibility.LoadedDependency.Capture("mio-mod-loader/MioModLoader.dll",typeof(Mod).Assembly),
@@ -51,10 +77,12 @@ public sealed unsafe partial class CollectionMap : Mod
             Log(check.Reason);
             if(!check.Supported)return;
             tracker=new();
-            var page=ModMenu.RegisterMod(this,"全收集地图","只高亮当前区域的未收集项。左摇杆移动地图，按下左摇杆切换面板或恢复跟随。");
+            var page=ModMenu.RegisterMod(this,"全收集地图","默认跟随角色所在区域。长按类别键切换全图，移动鼠标后可点击下方按钮。");
             active=page.RegisterToggle("enabled","启用收集地图",true);
+            followMap=page.RegisterToggle("followMap","改为跟随地图中心（默认跟随角色）",false);
+            scope=page.RegisterKeybind("scope","本区 / 全图收集度",Key.Key_F3,Gamepad_button.Btn_none);
             visibility=page.RegisterKeybind("display","清单 / 简洁 / 隐藏 · 返回跟随",Key.Key_F6,Gamepad_button.Btn_leftstick);
-            cycle=page.RegisterKeybind("filter","切换本区缺项类别",Key.Key_F7,Gamepad_button.Btn_rightstick);
+            cycle=page.RegisterKeybind("filter","切换缺项类别 · 手柄长按切换全图",Key.Key_F7,Gamepad_button.Btn_rightstick);
             previous=page.RegisterKeybind("prev","清单上一页",Key.Key_F8,Gamepad_button.Btn_dpleft);
             next=page.RegisterKeybind("next","清单下一页",Key.Key_F9,Gamepad_button.Btn_dpright);
             up=page.RegisterKeybind("areaPrev","上个区域",Key.Key_F4,Gamepad_button.Btn_dpup);
@@ -71,42 +99,59 @@ public sealed unsafe partial class CollectionMap : Mod
     }
     private void Fail(Exception ex){failed=true;Log(ex.ToString());}
     private void Recover(Exception ex) {
-        ready=false;held=0;
+        ready=false;held=0;controls.Cancel();clicking=false;
         if(errors++<4)Log("Overlay recovered: "+ex);
     }
     private void Update(nint self,nint node,ulong packed) {
-        bool consume=false;
+        bool consume=false,consumeClick=false;
         try {
             var info=*(Ui_update_info*)&packed;
             if(!failed && self==(nint)Globals.game.map.d){
-                if(!Open()){held=0;wasOpen=false;}
+                if(!Open()){held=0;wasOpen=false;controls.Cancel();clicking=false;}
                 else if(info.handle_inputs && wasOpen) {
                     static bool Down(KeybindOption k)=>k.WasPressed || k.IsDown;
-                    int input=(Down(visibility)?1:0)|(Down(cycle)?2:0)|(Down(previous)?4:0)|
-                              (Down(next)?8:0)|(Down(up)?16:0)|(Down(down)?32:0);
-                    int pressed=input & ~held;
+                    Sample();
+                    ref var gameInput=ref Globals.input.game;
+                    var left=gameInput.mouse.buttons.data[(int)Mouse_button.Mouse_left];
+                    var hit=mouseSize.X>0 && mouseSize.Y>0?ControlsState.Hit(Pointer(),tracker.Mode==2):0;
+                    if(left.pressed)clicking=hit!=0 && !controls.PadHints;
+                    consumeClick=clicking;
+                    int clicked=clicking && left.pressed?hit:0;
+                    if(!left.down)clicking=false;
+                    bool useHold=scope.Button==Gamepad_button.Btn_none && gameInput.pad.connected &&
+                        cycle.Button>Gamepad_button.Btn_none && cycle.Button<Gamepad_button.Btn_count;
+                    var btn=useHold?gameInput.pad.buttons.data[(int)cycle.Button]:default;
+                    if(!useHold)controls.Cancel();
+                    int gesture=controls.Gesture(btn.pressed,btn.down,Environment.TickCount64);
+                    int input=(Down(visibility)?1:0)|(Down(cycle) && !(btn.down||btn.pressed)?2:0)|(Down(previous)?4:0)|
+                              (Down(next)?8:0)|(Down(up)?16:0)|(Down(down)?32:0)|(Down(scope)?64:0);
+                    int pressed=clicked!=0?clicked:gesture!=0?gesture:input & ~held;
+                    if(clicked!=0 || (pressed&~2)!=0)controls.Cancel();
                     held=input;
                     consume=(input&60)!=0;
                     if(pressed!=0){
                         tracker.Input(pressed);
-                        Log($"Panel {tracker.Mode}, {tracker.Area}, {tracker.Filter}, page {tracker.Page+1}, pad={Globals.input.game.pad.connected}, key={pressed}");
+                        Log($"Panel {tracker.Mode}, {tracker.Area}, {tracker.Filter}, page {tracker.Page+1}, device={controls.Current}, key={pressed}");
                     }
                 }
             }
         }catch(Exception ex){Recover(ex);}
-        if(!consume){updateHook.Trampoline!(self,node,packed);return;}
+        if(!consume && !consumeClick){updateHook.Trampoline!(self,node,packed);return;}
         // D-pad shortcuts should not pan the map out from under the selection.
         // Only mask our bound directions for this map callback. Leave the stick alone.
         ref var pad=ref Globals.input.game.pad;
         var old=pad.buttons;
+        ref var mouseLeft=ref Globals.input.game.mouse.buttons.data[(int)Mouse_button.Mouse_left];
+        var oldLeft=mouseLeft;
         try {
-            for(int i=(int)Gamepad_button.Btn_dpdown;i<=(int)Gamepad_button.Btn_dpup;i++){
+            if(consumeClick)mouseLeft=default;
+            if(consume)for(int i=(int)Gamepad_button.Btn_dpdown;i<=(int)Gamepad_button.Btn_dpup;i++){
                 var button=(Gamepad_button)i;
                 if(button==previous.Button || button==next.Button || button==up.Button || button==down.Button)
                     pad.buttons.data[i]=default;
             }
             updateHook.Trampoline!(self,node,packed);
-        }finally{pad.buttons=old;}
+        }finally{if(consume)pad.buttons=old;if(consumeClick)mouseLeft=oldLeft;}
     }
     private bool Open() {
         if(failed || !active.Value)return false;
@@ -116,6 +161,7 @@ public sealed unsafe partial class CollectionMap : Mod
         return bg!=null && bg->mode==Map_background.Map_mode.Mode_map && bg->status==Ui_element.Status.Shown && !bg->marker_edit_mode && bg->fade>.1f;
     }
     private void ViewportPass(nint self,nint rect) {
+        if(!failed && tracker!=null && active.Value){try{Sample();}catch(Exception ex){Recover(ex);}}
         if(rect!=0){int* p=(int*)rect;raster=new(p[0],p[1],p[2],p[3]);}
         viewportHook.Trampoline!(self,rect);
     }
@@ -142,13 +188,19 @@ public sealed unsafe partial class CollectionMap : Mod
         try {
             uint now=Globals.game.frame;
             bool entering=!wasOpen || unchecked(now-frame)>2;
-            if(entering){tracker.Reopen();held=0;wasOpen=true;hasSave=false;centerArea="";}
+            if(entering){tracker.Reopen();controls.Cancel();clicking=false;held=0;wasOpen=true;hasSave=false;centerArea="";}
             frame=now; mapRaster=raster;
-            TrackCenter();
+            var room=Globals.game.current_zone_id;
+            string id=room.size is >0 and <=128 && room.data.data!=null?
+                System.Text.Encoding.UTF8.GetString((byte*)room.data.data,(int)room.size):"";
+            string region=followMap.Value?"":tracker.Locate(id);
+            usingCenter=region=="";
+            if(usingCenter)TrackCenter();
+            else tracker.Follow(region);
             if(entering || !hasSave || unchecked(now-lastInput)>=15){
                 lastInput=now;hasSave=tracker.Read();
             }
-            if(entering)Log($"Map {tracker.Area} {tracker.Acquired}/{tracker.Scope.Length}, triangles={triangulation.Length}, pad={Globals.input.game.pad.connected}");
+            if(entering)Log($"Map {tracker.Area} {tracker.Acquired}/{tracker.Scope.Length}, zone={id}, center={usingCenter}, device={controls.Current}");
             ready=hasSave && tracker.Scope.Length!=0;
         }catch(Exception ex){Recover(ex);}
     }
@@ -160,7 +212,15 @@ public sealed unsafe partial class CollectionMap : Mod
             if(ready && vp==viewport && self==(nint)imm && !drawing && frame==Globals.game.frame && raster.IsValid && Open() && Target()==target) {
                 ready=false;drawing=true;
                 appended=imm;lines=imm->world_lines.count;texts=imm->world_texts.count;
-                Render(imm,(Viewport*)vp);
+                var screen=(Viewport*)vp;
+                var parent=screen->parent_window;
+                mouseOrigin=new(screen->pos.x,screen->pos.y);
+                mouseSize=new(screen->region_dim.x,screen->region_dim.y);
+                if(parent.item!=null && parent.item->gen==parent.gen && (Globals.gui.disabled || Globals.gui.game)){
+                    var window=parent.item->data.dim;
+                    mouseOrigin=new((window.x-screen->region_dim.x)/2,(window.y-screen->region_dim.y)/2);
+                }
+                Render(imm,screen);
                 if(!logged)Log($"Rendered lines={imm->world_lines.count-lines} texts={imm->world_texts.count-texts}");
                 logged=true;
             }

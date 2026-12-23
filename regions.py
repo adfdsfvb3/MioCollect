@@ -41,20 +41,9 @@ def resolve(x,y):
 
 # Subdivide long wings at named landmarks. Keep related transition rooms together.
 NAMES='枢纽 居所 地基 都会 血之圣所 安港 钟塔 野生灌丛 步道 穹 典阁 天空舱 观测台 隐区 储藏库 制造厂 坩锅 实验室 深渊'.split()
+PREFIXES=[line.split('\t') for line in Path('zones.tsv').read_text('utf8').splitlines()]
 def area(z):
-    for prefix,name in [
-        ('HUB','枢纽'),('LQ_RUINS','居所'),('LQ_UNDER','地基'),
-        ('LQ_PEARL_ENCHASSEMENT','都会'),('LQ_PEARL_ASC','都会'),('LQ_PEARL_TRANSI','都会'),
-        ('LQ_PEARL','血之圣所'),('LQ_CITY_BRIDGE','血之圣所'),('LQ_CITY','都会'),('LQ_VIN','步道'),
-        ('GA_BOU_BELL','钟塔'),('GA_BOU_CHECKPOINT','钟塔'),('GA_BOU','安港'),('GA_PEARL','安港'),
-        ('GA_ROOT','野生灌丛'),('GA_VIN','步道'),('GA_ROOF_LIBRARY','典阁'),('GA_ROOF_REQUIEM','典阁'),
-        ('GA_ROOF_CORE','典阁'),('GA_ROOF','穹'),('TW_SIDE_OBS','观测台'),('TW_SIDE_SKY','观测台'),
-        ('TW_SIDE_VIEW','观测台'),('TW_','天空舱'),('EN_','天空舱'),('GW_','枢纽'),
-        ('ST_CUVES','坩锅'),('ST_SECURITY','隐区'),('ST_HANDS','储藏库'),
-        ('ST_PEARL_HALYN','实验室'),('ST_PEARL','深渊'),
-        ('ST_TUBE_FACTORY','制造厂'),('ST_TUBE_LABYTUBE','制造厂'),('ST_TUBE_TRANSI','制造厂'),
-        ('ST_TUBE_CHASE','制造厂'),('ST_TUBE_TECH','制造厂'),('ST_TUBE_LIQUIDS','制造厂'),
-        ('ST_TUBE','储藏库')]:
+    for prefix,name in PREFIXES:
         if z.startswith(prefix):return name
     raise ValueError(z)
 def generate():
